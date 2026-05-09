@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Explorer 🧠</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Delius+Swash+Caps&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header>
+        <div style="font-size:28px;">🧠</div>
+        <div>
+            <h1>Neural Network Explorer</h1>
+            <div class="subtitle">Interactive ANN Visualizer & Trainer</div>
+        </div>
+        <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+            <span class="badge badge-blue" id="arch-badge">2 → 3 → 1</span>
+            <span class="badge badge-green" id="loss-badge">Loss: –</span>
+            <span class="badge badge-red" id="acc-badge" style="display:none;">Acc: –</span>
+        </div>
+    </header>
+
+    <div class="main-layout">
+
+        <!-- =============== LEFT: CONTROLS =============== -->
+        <div class="controls-panel">
+
+            <!-- Dataset -->
+            <div class="panel-section sketch-box">
+                <h3>📊 Dataset</h3>
+                <div class="radio-group">
+                    <label class="radio-item active" id="rb-linear">
+                        <input type="radio" name="dataset" value="linear" checked>
+                        <span>📈 Linear Regression</span>
+                    </label>
+                    <label class="radio-item" id="rb-binary">
+                        <input type="radio" name="dataset" value="binary">
+                        <span>⚡ Binary Classification</span>
+                    </label>
+                    <label class="radio-item" id="rb-categorical">
+                        <input type="radio" name="dataset" value="categorical">
+                        <span>🎨 Multi-class (3 classes)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Network Config -->
+            <div class="panel-section sketch-box">
+                <h3>⚙️ Network Config</h3>
+
+                <div class="control-group">
+                    <label>Hidden Neurons (N)
+                        <span class="info-icon tooltip-wrap">❓
+                            <span class="tooltip-content">Number of neurons in the single hidden layer. More neurons =
+                                more capacity to learn complex patterns, but risk overfitting small datasets.</span>
+                        </span>
+                    </label>
+                    <input type="range" id="hidden-size" min="2" max="8" value="3"
+                        oninput="updateHiddenSize(this.value)">
+                    <div class="range-display" id="hidden-size-display">N = 3</div>
+                </div>
+
+                <div class="control-group">
+                    <label>Hidden Activation
+                        <span class="info-icon tooltip-wrap">❓
+                            <span class="tooltip-content">Activation function applied after the weighted sum in hidden
+                                neurons. Introduces non-linearity.</span>
+                        </span>
+                    </label>
+                    <select id="activation" onchange="updateConfig()">
+                        <option value="sigmoid">Sigmoid σ(z)</option>
+                        <option value="relu">ReLU max(0,z)</option>
+                        <option value="tanh">Tanh tanh(z)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Optimiser</label>
+                    <select id="optimiser" onchange="updateOptimiser()">
+                        <option value="sgd">SGD</option>
+                        <option value="momentum">Momentum</option>
+                        <option value="adam">Adam</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Learning Rate (η)</label>
+                    <input type="range" id="lr" min="-3" max="1" step="0.1" value="-2" oninput="updateLR(this.value)">
+                    <div class="range-display" id="lr-display">η = 0.01</div>
+                </div>
+
+                <div class="control-group momentum-param" id="beta-param">
+                    <label>Momentum β</label>
+                    <input type="number" id="momentum-beta" value="0.9" min="0" max="0.999" step="0.01"
+                        onchange="updateConfig()">
+                </div>
+
+                <div class="adam-params" id="adam-params">
+                    <div class="control-group">
+                        <label>Adam β₁</label>
+                        <input type="number" id="adam-b1" value="0.9" min="0" max="0.999" step="0.01"
+                            onchange="updateConfig()">
+                    </div>
+                    <div class="control-group">
+                        <label>Adam β₂</label>
+                        <input type="number" id="adam-b2" value="0.999" min="0" max="0.9999" step="0.0001"
+                            onchange="updateConfig()">
+                    </div>
+                    <div class="control-group">
+                        <label>Adam ε</label>
+                        <input type="number" id="adam-eps" value="1e-8" step="1e-9" onchange="updateConfig()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Training -->
+            <div class="panel-section sketch-box">
+                <h3>🏋️ Training</h3>
+                <div class="control-group">
+                    <label>Epochs</label>
+                    <input type="number" id="epochs" value="200" min="10" max="2000" step="10">
+                </div>
+                <button class="btn btn-primary" onclick="startTraining()">▶ Train</button>
+                <button class="btn btn-outline" onclick="stopTraining()">⏹ Stop</button>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="train-progress" style="width:0%"></div>
+                </div>
+                <div class="epoch-display" id="epoch-display">—</div>
+
+                <div class="metric-row">
+                    <span>Current Loss</span>
+                    <span class="metric-val" id="metric-loss">—</span>
+                </div>
+                <div class="metric-row" id="metric-acc-row" style="display:none;">
+                    <span>Accuracy</span>
+                    <span class="metric-val" id="metric-acc">—</span>
+                </div>
+            </div>
+
+            <!-- Step-by-Step -->
+            <div class="panel-section sketch-box">
+                <h3>👣 Step-by-Step</h3>
+                <div class="control-group">
+                    <label>Sample</label>
+                    <select id="step-sample" onchange="resetSteps()"></select>
+                </div>
+                <div class="step-controls">
+                    <button class="btn btn-warning btn-sm" onclick="doForwardStep()" id="btn-forward">⏩ Forward</button>
+                    <button class="btn btn-danger btn-sm" onclick="doBackwardStep()" id="btn-backward" disabled>⏪
+                        Backward</button>
+                </div>
+                <button class="btn btn-outline btn-sm" style="margin-top:6px;width:100%;" onclick="resetSteps()">↺ Reset
+                    Steps</button>
+                <div style="margin-top:8px; font-size:11px; color:#9ca3af; font-family:var(--font-mono);"
+                    id="step-hint">Choose a sample and click Forward →</div>
+            </div>
+
+            <!-- Weights -->
+            <div class="panel-section sketch-box">
+                <h3>🎲 Weights</h3>
+                <button class="btn btn-secondary" onclick="reinitWeights()">🔀 Re-initialise</button>
+                <button class="btn btn-outline" onclick="resetAll()">🗑 Reset All</button>
+            </div>
+
+        </div>
+
+        <!-- =============== CENTRE: NETWORK =============== -->
+        <div class="network-area">
+          
+
+            <!-- Step Card -->
+            <div class="step-card sketch-box">
+                <h4>
+                    <span id="step-title">🔢 Calculation Steps</span>
+                    <span class="step-counter" id="step-counter" style="display:none;">0/0</span>
+                </h4>
+                <div id="step-content">
+                    <div class="step-placeholder">Select a sample and click <strong>Forward</strong> to begin the
+                        step-by-step walkthrough. Each click reveals one computation.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =============== RIGHT: GRAPHS =============== -->
+        <div class="graphs-panel">
+
+            <div class="chart-wrap sketch-box">
+                <h4>📉 Loss Curve</h4>
+                <canvas id="loss-chart" height="140"></canvas>
+            </div>
+
+            <!-- ===== NEURON LAYERS GO HERE ===== -->
+            <div class="network-canvas-wrap sketch-box sketch-box-lg">
+                <svg id="network-svg" viewBox="0 0 600 350" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+                            <path d="M0,0 L6,3 L0,6 Z" fill="#9ca3af" />
+                        </marker>
+                    </defs>
+                    <!-- Network drawn by JS -->
+                </svg>
+            </div>
+            <!-- ===== END OF NEURON LAYERS ===== -->
+
+            <div class="chart-wrap sketch-box" id="acc-chart-wrap" style="display:none;">
+                <h4>🎯 Accuracy</h4>
+                <canvas id="acc-chart" height="120"></canvas>
+            </div>
+
+            <div class="chart-wrap sketch-box">
+                <h4>🗺 Data & Decision Boundary</h4>
+                <canvas id="scatter-chart" height="200"></canvas>
+            </div>
+
+            <div class="chart-wrap sketch-box">
+                <h4>📌 Current Metrics</h4>
+                <div id="metrics-detail" style="font-size:12px; line-height:1.8; font-family:var(--font-mono);"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- GLOSSARY BUTTON -->
+    <button class="glossary-toggle" onclick="toggleGlossary()" title="Open Glossary">📖</button>
+
+    <!-- GLOSSARY PANEL -->
+    <div class="glossary-panel sketch-box sketch-box-lg" id="glossary-panel">
+        <h3>📖 Glossary</h3>
+        <div id="glossary-items"></div>
+    </div>
+
+    <script src="./script.js"></script>
+</body>
+
+</html>
